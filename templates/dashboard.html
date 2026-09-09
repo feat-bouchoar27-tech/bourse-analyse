@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bourse Analyse — Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0B0F14;
+    --panel: #131922;
+    --panel-2: #171F2A;
+    --border: #232B36;
+    --text: #E8ECF1;
+    --text-dim: #8B96A5;
+    --text-faint: #5A6472;
+    --green: #3DD68C;
+    --red: #FF6B6B;
+    --amber: #F2B84B;
+    --blue: #5B9EF2;
+    --radius: 10px;
+  }
+  *{ box-sizing: border-box; }
+  body{
+    margin:0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+  }
+  .mono{ font-family: 'IBM Plex Mono', monospace; }
+  .display{ font-family: 'Space Grotesk', sans-serif; }
+
+  header{
+    border-bottom: 1px solid var(--border);
+    padding: 20px 32px;
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  header h1{
+    font-family:'Space Grotesk', sans-serif;
+    font-size: 19px; font-weight:700; margin:0;
+    letter-spacing: -0.01em;
+  }
+  header h1 span{ color: var(--text-dim); font-weight: 500; }
+  .badge-live{
+    display:flex; align-items:center; gap:6px;
+    font-size:11px; color:var(--text-dim); font-family:'IBM Plex Mono',monospace;
+    text-transform:uppercase; letter-spacing: 0.06em;
+  }
+  .dot{ width:6px; height:6px; border-radius:50%; background:var(--green); box-shadow:0 0 6px var(--green); animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse{
+    0%, 100%{ opacity:1; }
+    50%{ opacity:0.4; }
+  }
+
+  main{ max-width: 1180px; margin: 0 auto; padding: 32px; display:flex; flex-direction:column; gap: 28px; }
+
+  .section-label{
+    font-family:'IBM Plex Mono', monospace; font-size:11px; text-transform:uppercase;
+    letter-spacing:0.08em; color:var(--text-faint); margin: 0 0 12px 2px;
+  }
+
+  /* ---- Recherche marché ---- */
+  .search-row{ display:flex; gap:10px; margin-bottom: 20px; }
+  .search-row input{
+    flex:1; background:var(--panel); border:1px solid var(--border); color:var(--text);
+    padding: 12px 16px; border-radius: var(--radius); font-size:14px; font-family:'IBM Plex Mono',monospace;
+    letter-spacing: 0.03em;
+  }
+  .search-row input::placeholder{ color: var(--text-faint); }
+  .search-row input:focus{ outline:none; border-color: var(--blue); }
+  button{
+    cursor:pointer; border:none; border-radius: var(--radius); font-family:'Inter',sans-serif;
+    font-weight:600; font-size:13px; transition: opacity 0.15s ease;
+  }
+  button:hover{ opacity:0.85; }
+  button:active{ transform: scale(0.97); }
+  .btn-primary{ background: var(--blue); color:#0B0F14; padding: 12px 22px; }
+  .btn-ghost{ background: var(--panel-2); color: var(--text); border:1px solid var(--border); padding: 10px 16px; }
+  .btn-danger-ghost{ background:transparent; color: var(--text-faint); border:1px solid var(--border); padding: 6px 10px; font-size:11px; }
+  .btn-danger-ghost:hover{ color: var(--red); border-color: var(--red); }
+
+  .empty-state{
+    color: var(--text-faint); font-size:13px; padding: 40px 0; text-align:center;
+    border: 1px dashed var(--border); border-radius: var(--radius);
+  }
+
+  .watchlist-grid{ display:grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+  .watchlist-card{
+    background: var(--panel); border:1px solid var(--border); border-radius: var(--radius);
+    padding: 16px; cursor: pointer; transition: border-color 0.15s ease, transform 0.1s ease;
+    position: relative;
+  }
+  .watchlist-card:hover{ border-color: var(--blue); transform: translateY(-2px); }
+  .watchlist-card .wl-symbole{ font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:16px; }
+  .watchlist-card .wl-nom{ color: var(--text-dim); font-size:11px; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .watchlist-card .wl-remove{
+    position:absolute; top:10px; right:10px; width:20px; height:20px; border-radius:50%;
+    background: var(--panel-2); border:1px solid var(--border); color: var(--text-faint);
+    font-size:12px; line-height:1; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; opacity:0; transition: opacity 0.15s ease;
+  }
+  .watchlist-card:hover .wl-remove{ opacity:1; }
+  .watchlist-card .wl-remove:hover{ color: var(--red); border-color: var(--red); }
+
+  /* ---- Carte résultat marché ---- */
+  .market-card{
+    background: var(--panel); border:1px solid var(--border); border-radius: var(--radius);
+    padding: 26px; display:none;
+  }
+  .market-card.visible{ display:block; animation: fadeSlideIn 0.35s ease; }
+  @keyframes fadeSlideIn{
+    from{ opacity:0; transform: translateY(8px); }
+    to{ opacity:1; transform: translateY(0); }
+  }
+  .market-head{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 22px; flex-wrap:wrap; gap:16px;}
+  .market-head .name{ font-family:'Space Grotesk',sans-serif; font-size:22px; font-weight:700; }
+  .market-head .sub{ color: var(--text-dim); font-size:13px; margin-top:4px; }
+  .market-head .price{ font-family:'IBM Plex Mono',monospace; font-size: 32px; font-weight:500; text-align:right; }
+  .market-head .price .cur{ font-size:14px; color: var(--text-dim); margin-left:4px; }
+
+  .market-grid{ display:grid; grid-template-columns: 180px 1fr; gap: 28px; }
+  @media (max-width: 720px){ .market-grid{ grid-template-columns: 1fr; } }
+
+  .gauge-wrap{ display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .gauge-label{ font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--text-faint); text-transform:uppercase; letter-spacing:0.08em; }
+  .gauge-value{ font-family:'Space Grotesk',sans-serif; font-size:26px; font-weight:700; margin-top:-38px; }
+
+  .indicators-row{ display:grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom:18px; }
+  .indicator-box{ background: var(--panel-2); border:1px solid var(--border); border-radius:8px; padding:14px 16px; }
+  .indicator-box .k{ font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--text-faint); text-transform:uppercase; letter-spacing:0.06em; }
+  .indicator-box .v{ font-family:'IBM Plex Mono',monospace; font-size:18px; margin-top:4px; }
+
+  .signal-row{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom: 16px;}
+  .pill{ padding: 6px 14px; border-radius: 100px; font-size:12px; font-weight:600; font-family:'IBM Plex Mono',monospace; }
+  .pill-haussiere{ background: rgba(61,214,140,0.12); color: var(--green); border:1px solid rgba(61,214,140,0.3); }
+  .pill-baissiere{ background: rgba(255,107,107,0.12); color: var(--red); border:1px solid rgba(255,107,107,0.3); }
+  .pill-neutre{ background: rgba(139,150,165,0.12); color: var(--text-dim); border:1px solid var(--border); }
+  .pill-surachat{ background: rgba(242,184,75,0.12); color: var(--amber); border:1px solid rgba(242,184,75,0.3); }
+  .pill-survente{ background: rgba(91,158,242,0.12); color: var(--blue); border:1px solid rgba(91,158,242,0.3); }
+  .pill-normal{ background: rgba(139,150,165,0.12); color: var(--text-dim); border:1px solid var(--border); }
+
+  .warning{ font-size:12px; color: var(--text-faint); border-top:1px solid var(--border); padding-top:14px; margin-top:4px; line-height:1.5; }
+
+  #chart-container{ margin-top:20px; display:flex; gap:14px; }
+  .chart-price-axis{
+    display:flex; flex-direction:column; justify-content:space-between;
+    font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--text-faint);
+    padding-bottom: 24px; text-align:right; min-width: 56px;
+  }
+  .chart-main{ flex:1; min-width:0; }
+  #price-chart{ display:block; height:200px; width:100%; }
+  .chart-dates-row{
+    display:flex; justify-content:space-between;
+    font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--text-faint);
+    margin-top:8px;
+  }
+  #mzc-chart-container{ margin-top:20px; display:flex; gap:14px; }
+
+  .add-watch-row{ display:flex; justify-content:flex-end; margin-top:16px; }
+
+  /* ---- Portefeuille ---- */
+  .panel{ background: var(--panel); border:1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+  .portfolio-header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; flex-wrap:wrap; gap:12px;}
+  .totals{ display:flex; gap: 28px; }
+  .total-item .k{ font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--text-faint); text-transform:uppercase; }
+  .total-item .v{ font-family:'Space Grotesk',sans-serif; font-size:18px; font-weight:700; margin-top:2px; }
+
+  table{ width:100%; border-collapse: collapse; }
+  th{ text-align:left; font-family:'IBM Plex Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:0.06em; color:var(--text-faint); padding: 10px 12px; border-bottom:1px solid var(--border); }
+  td{ padding: 14px 12px; border-bottom:1px solid var(--border); font-size:13px; }
+  td.mono{ font-family:'IBM Plex Mono',monospace; }
+  tr:last-child td{ border-bottom:none; }
+  .gain{ color: var(--green); }
+  .loss{ color: var(--red); }
+
+  .form-add{ display:grid; grid-template-columns: 1fr 1fr 1fr 1fr auto; gap:10px; margin-top: 18px; }
+  @media (max-width: 820px){ .form-add{ grid-template-columns: 1fr 1fr; } }
+  .form-add input{
+    background:var(--panel-2); border:1px solid var(--border); color:var(--text);
+    padding: 10px 12px; border-radius:8px; font-size:13px; font-family:'IBM Plex Mono',monospace;
+  }
+  .form-add input::placeholder{ color: var(--text-faint); }
+
+  .toast{
+    position: fixed; bottom: 24px; right: 24px; background: var(--panel-2); border:1px solid var(--border);
+    padding: 12px 18px; border-radius:8px; font-size:13px; opacity:0; transform: translateY(10px);
+    transition: all 0.25s ease; pointer-events:none;
+  }
+  .toast.show{ opacity:1; transform: translateY(0); }
+  .toast.err{ border-color: rgba(255,107,107,0.4); color: var(--red); }
+  /* ---- Responsive mobile ---- */
+  @media (max-width: 640px){
+    header{ padding: 14px 18px; }
+    header h1{ font-size: 15px; }
+    header h1 span{ display:block; font-size: 12px; margin-top: 2px; }
+    .badge-live{ font-size: 9px; }
+
+    main{ padding: 18px; gap: 22px; }
+
+    .search-row{ flex-direction: column; }
+    .search-row button{ width: 100%; }
+
+    .market-card{ padding: 18px; }
+    .market-head{ flex-direction: column; align-items:flex-start; gap: 10px; }
+    .market-head .price{ text-align:left; font-size: 26px; }
+
+    .indicators-row{ grid-template-columns: 1fr; gap: 10px; }
+
+    .gauge-wrap svg{ width: 130px; height: 82px; }
+    .gauge-value{ font-size: 22px; margin-top: -30px; }
+
+    #chart-container{ flex-direction: column; gap: 8px; }
+    .chart-price-axis{
+      flex-direction: row; justify-content: space-between; padding-bottom: 0;
+      min-width: 0; text-align:left;
+    }
+    .chart-main{ order: -1; }
+
+    .panel{ padding: 16px; }
+    .portfolio-header{ flex-direction: column; align-items:flex-start; }
+    .totals{ gap: 16px; flex-wrap: wrap; }
+
+    table{ display:block; overflow-x:auto; white-space:nowrap; }
+
+    .form-add{ grid-template-columns: 1fr; }
+
+    .watchlist-grid{ grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Bourse Analyse <span>/ dashboard interne</span></h1>
+  <div class="badge-live"><span class="dot"></span> Données via yfinance</div>
+</header>
+
+<main>
+
+  <section>
+    <p class="section-label">Consultation marché</p>
+    <div class="search-row">
+      <input id="symbol-input" type="text" placeholder="Symbole boursier — ex: AAPL, MSFT, TSLA" autocomplete="off">
+      <button class="btn-primary" onclick="rechercherAction()">Analyser</button>
+    </div>
+
+    <div id="market-empty" class="empty-state">Entre un symbole boursier pour voir le prix, les indicateurs et les signaux.</div>
+
+    <div id="market-card" class="market-card">
+      <div class="market-head">
+        <div>
+          <div class="name" id="mc-name">—</div>
+          <div class="sub" id="mc-sub">—</div>
+        </div>
+        <div class="price"><span id="mc-price">—</span><span class="cur" id="mc-currency"></span></div>
+      </div>
+
+      <div class="market-grid">
+        <div class="gauge-wrap">
+          <svg id="rsi-gauge" width="160" height="100" viewBox="0 0 160 100"></svg>
+          <div class="gauge-value" id="rsi-value">—</div>
+          <div class="gauge-label">RSI (14)</div>
+        </div>
+
+        <div>
+          <div class="indicators-row">
+            <div class="indicator-box"><div class="k">SMA 20</div><div class="v mono" id="mc-sma">—</div></div>
+            <div class="indicator-box"><div class="k">MACD</div><div class="v mono" id="mc-macd">—</div></div>
+            <div class="indicator-box"><div class="k">Signal MACD</div><div class="v mono" id="mc-macd-signal">—</div></div>
+          </div>
+          <div class="signal-row" id="mc-signals"></div>
+          <div class="warning" id="mc-warning"></div>
+        </div>
+      </div>
+
+      <div id="chart-container">
+        <div class="chart-price-axis">
+          <span id="chart-max">—</span>
+          <span id="chart-min">—</span>
+        </div>
+        <div class="chart-main">
+          <svg id="price-chart" width="100%" height="200" viewBox="0 0 1000 200" preserveAspectRatio="none"></svg>
+          <div class="chart-dates-row">
+            <span id="chart-date-start">—</span>
+            <span id="chart-date-mid">—</span>
+            <span id="chart-date-end">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="add-watch-row">
+        <button class="btn-ghost" onclick="ajouterSuivi()">+ Ajouter à la watchlist</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <p class="section-label">Watchlist</p>
+    <div id="watchlist-empty" class="empty-state">Aucune action suivie pour le moment. Recherche une action ci-dessus et clique « Ajouter à la watchlist ».</div>
+    <div id="watchlist-grid" class="watchlist-grid"></div>
+  </section>
+
+  <section>
+    <p class="section-label">Marché marocain — import manuel</p>
+    <div class="panel">
+      <p style="font-size:12px; color:var(--text-dim); margin:0 0 16px 0; line-height:1.6;">
+        Yahoo Finance ne couvre pas la Bourse de Casablanca. Télécharge le fichier CSV depuis
+        <span class="mono">casablanca-bourse.com</span> (page Data → Instruments → Actions → Télécharger),
+        puis importe-le ici.
+      </p>
+
+      <div class="search-row" style="margin-bottom:20px;">
+        <input type="file" id="maroc-fichier" accept=".csv,.xlsx,.xls" style="flex:1; background:var(--panel-2); border:1px solid var(--border); color:var(--text); padding:10px 14px; border-radius:var(--radius); font-size:13px;">
+        <button class="btn-primary" onclick="importerCSVMaroc()">Importer</button>
+      </div>
+
+      <div class="section-label" style="margin-top:4px;">Actions importées</div>
+      <div id="maroc-tickers-list" class="signal-row" style="margin-bottom:20px;">
+        <span style="color:var(--text-faint); font-size:12px;">Aucune action importée pour le moment.</span>
+      </div>
+
+      <div id="maroc-empty" class="empty-state">Importe un fichier CSV, puis sélectionne un ticker ci-dessus pour voir son analyse.</div>
+
+      <div id="maroc-card" class="market-card" style="padding:0;">
+        <div class="market-head">
+          <div>
+            <div class="name" id="mzc-name">—</div>
+            <div class="sub" id="mzc-sub">—</div>
+          </div>
+          <div class="price"><span id="mzc-price">—</span><span class="cur">MAD</span></div>
+        </div>
+
+        <div class="market-grid">
+          <div class="gauge-wrap">
+            <svg id="mzc-rsi-gauge" width="160" height="100" viewBox="0 0 160 100"></svg>
+            <div class="gauge-value" id="mzc-rsi-value">—</div>
+            <div class="gauge-label">RSI (14)</div>
+          </div>
+          <div>
+            <div class="indicators-row">
+              <div class="indicator-box"><div class="k">SMA 20</div><div class="v mono" id="mzc-sma">—</div></div>
+              <div class="indicator-box"><div class="k">MACD</div><div class="v mono" id="mzc-macd">—</div></div>
+              <div class="indicator-box"><div class="k">Signal MACD</div><div class="v mono" id="mzc-macd-signal">—</div></div>
+            </div>
+            <div class="signal-row" id="mzc-signals"></div>
+            <div class="warning" id="mzc-warning"></div>
+          </div>
+        </div>
+
+        <div id="mzc-chart-container">
+          <div class="chart-price-axis">
+            <span id="mzc-chart-max">—</span>
+            <span id="mzc-chart-min">—</span>
+          </div>
+          <div class="chart-main">
+            <svg id="mzc-price-chart" width="100%" height="200" viewBox="0 0 1000 200" preserveAspectRatio="none"></svg>
+            <div class="chart-dates-row">
+              <span id="mzc-chart-date-start">—</span>
+              <span id="mzc-chart-date-mid">—</span>
+              <span id="mzc-chart-date-end">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+    <div class="panel">
+      <div class="portfolio-header">
+        <div class="totals">
+          <div class="total-item"><div class="k">Investi</div><div class="v mono" id="pf-investi">— USD</div></div>
+          <div class="total-item"><div class="k">Valeur actuelle</div><div class="v mono" id="pf-actuel">— USD</div></div>
+          <div class="total-item"><div class="k">Gain / Perte</div><div class="v mono" id="pf-gain">—</div></div>
+        </div>
+        <button class="btn-ghost" onclick="chargerPortefeuille()">↻ Rafraîchir</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Symbole</th><th>Quantité</th><th>Prix d'achat</th><th>Prix actuel</th>
+            <th>Valeur actuelle</th><th>Gain / Perte</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="pf-tbody">
+          <tr><td colspan="7" style="color:var(--text-faint); text-align:center; padding:24px;">Aucune position pour le moment.</td></tr>
+        </tbody>
+      </table>
+
+      <div class="form-add">
+        <input id="pf-symbole" type="text" placeholder="Symbole (ex: AAPL)">
+        <input id="pf-quantite" type="number" step="0.0001" placeholder="Quantité">
+        <input id="pf-prix" type="number" step="0.01" placeholder="Prix d'achat">
+        <input id="pf-date" type="date">
+        <button class="btn-primary" onclick="ajouterPosition()">Ajouter</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="portfolio-header" style="margin-bottom: 16px;">
+      <p class="section-label" style="margin:0;">Alertes Telegram</p>
+      <button class="btn-ghost" onclick="verifierAlertes()">🔔 Vérifier maintenant</button>
+    </div>
+    <div class="panel">
+      <p style="font-size:12px; color:var(--text-dim); margin:0 0 16px 0; line-height:1.6;">
+        Reçois une notification Telegram (même bot que le projet email) quand une position de ton portefeuille
+        dépasse un seuil de gain ou de perte.
+      </p>
+
+      <div id="alertes-list" class="signal-row" style="margin-bottom:20px;">
+        <span style="color:var(--text-faint); font-size:12px;">Aucune alerte configurée.</span>
+      </div>
+
+      <div class="form-add" style="grid-template-columns: 1fr 1fr 1fr auto;">
+        <input id="al-symbole" type="text" placeholder="Symbole (ex: AAPL)">
+        <select id="al-type" style="background:var(--panel-2); border:1px solid var(--border); color:var(--text); padding:10px 12px; border-radius:8px; font-size:13px;">
+          <option value="perte">Si perte ≥</option>
+          <option value="gain">Si gain ≥</option>
+        </select>
+        <input id="al-seuil" type="number" step="0.1" placeholder="Seuil % (ex: 10)">
+        <button class="btn-primary" onclick="ajouterAlerte()">+ Ajouter</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+function afficherToast(message, estErreur=false){
+  const toast = document.getElementById('toast');
+  toast.textContent = message;
+  toast.classList.toggle('err', estErreur);
+  toast.classList.add('show');
+  setTimeout(()=> toast.classList.remove('show'), 3200);
+}
+
+function dessinerGaugeRSI(valeur){
+  dessinerGaugeRSIGenerique('rsi-gauge', 'rsi-value', valeur);
+}
+
+function dessinerGaugeRSIGenerique(idSvg, idValeur, valeur){
+  const svg = document.getElementById(idSvg);
+  const cx = 80, cy = 90, r = 70;
+  const pct = Math.max(0, Math.min(100, valeur ?? 0)) / 100;
+  const angleDeb = Math.PI, angleFin = Math.PI - (pct * Math.PI);
+
+  const point = (angle) => [cx + r * Math.cos(angle), cy + r * Math.sin(angle)];
+  const [x1,y1] = point(angleDeb);
+  const [x2,y2] = point(angleFin);
+
+  let couleur = '#8B96A5';
+  if (valeur > 70) couleur = '#F2B84B';
+  else if (valeur < 30) couleur = '#5B9EF2';
+  else if (valeur) couleur = '#3DD68C';
+
+  svg.innerHTML = `
+    <path d="M ${cx-r} ${cy} A ${r} ${r} 0 0 1 ${cx+r} ${cy}" fill="none" stroke="#232B36" stroke-width="10" stroke-linecap="round"/>
+    ${valeur !== null ? `<path d="M ${x1} ${y1} A ${r} ${r} 0 ${pct>0.5?1:0} 1 ${x2} ${y2}" fill="none" stroke="${couleur}" stroke-width="10" stroke-linecap="round"/>` : ''}
+  `;
+  document.getElementById(idValeur).textContent = valeur !== null ? valeur.toFixed(1) : '—';
+  document.getElementById(idValeur).style.color = couleur;
+}
+
+function pillClasse(type, valeur){
+  const map = {
+    haussiere: 'pill-haussiere', baissiere: 'pill-baissiere', neutre: 'pill-neutre',
+    surachat: 'pill-surachat', survente: 'pill-survente', normal: 'pill-normal', indisponible: 'pill-neutre'
+  };
+  return map[valeur] || 'pill-neutre';
+}
+
+async function rechercherAction(){
+  const symbole = document.getElementById('symbol-input').value.trim().toUpperCase();
+  if(!symbole){ return; }
+
+  try{
+    const res = await fetch(`/api/marche/${symbole}`);
+    const data = await res.json();
+    if(!res.ok){ afficherToast(data.erreur || "Erreur lors de la recherche.", true); return; }
+
+    document.getElementById('market-empty').style.display = 'none';
+    const card = document.getElementById('market-card');
+    card.classList.add('visible');
+
+    document.getElementById('mc-name').textContent = data.nom;
+    document.getElementById('mc-sub').textContent = `${data.symbole} · ${data.secteur}`;
+    document.getElementById('mc-price').textContent = data.prix_actuel.toFixed(2);
+    document.getElementById('mc-currency').textContent = data.devise;
+
+    document.getElementById('mc-sma').textContent = data.indicateurs.sma_20?.toFixed(2) ?? '—';
+    document.getElementById('mc-macd').textContent = data.indicateurs.macd?.toFixed(3) ?? '—';
+    document.getElementById('mc-macd-signal').textContent = data.indicateurs.macd_signal?.toFixed(3) ?? '—';
+
+    dessinerGaugeRSI(data.indicateurs.rsi_14);
+
+    const signauxDiv = document.getElementById('mc-signals');
+    signauxDiv.innerHTML = `
+      <span class="pill ${pillClasse('tendance', data.signaux.signal_tendance)}">Tendance : ${data.signaux.signal_tendance}</span>
+      <span class="pill ${pillClasse('rsi', data.signaux.signal_rsi)}">RSI : ${data.signaux.signal_rsi}</span>
+    `;
+    document.getElementById('mc-warning').textContent = data.signaux.avertissement;
+
+    chargerHistorique(symbole);
+  }catch(e){
+    afficherToast("Impossible de contacter le serveur.", true);
+  }
+}
+
+async function chargerHistorique(symbole){
+  try{
+    const res = await fetch(`/api/marche/${symbole}/historique?periode=3mo`);
+    const data = await res.json();
+    if(!res.ok || !data.historique.length) return;
+
+    const cloture = data.historique.map(p => p.cloture);
+    const dates = data.historique.map(p => p.date);
+    dessinerGraphiqueSVG(cloture, dates);
+  }catch(e){ /* silencieux : le graphique n'est pas critique */ }
+}
+
+function dessinerGraphiqueSVG(valeurs, dates){
+  dessinerGraphiqueSVGGenerique('price-chart', 'chart-max', 'chart-min',
+    'chart-date-start', 'chart-date-mid', 'chart-date-end', valeurs, dates);
+}
+
+function dessinerGraphiqueSVGGenerique(idSvg, idMax, idMin, idDateDebut, idDateMilieu, idDateFin, valeurs, dates){
+  const svg = document.getElementById(idSvg);
+  const largeur = 1000, hauteur = 200, marge = 12;
+
+  const min = Math.min(...valeurs), max = Math.max(...valeurs);
+  const echelle = max - min || 1;
+
+  const points = valeurs.map((v, i) => {
+    const x = marge + (i / (valeurs.length - 1)) * (largeur - marge * 2);
+    const y = hauteur - marge - ((v - min) / echelle) * (hauteur - marge * 2);
+    return [x, y];
+  });
+
+  const chemin = points.map((p, i) => (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+  const zone = chemin + ` L${points[points.length-1][0].toFixed(1)},${hauteur-marge} L${points[0][0].toFixed(1)},${hauteur-marge} Z`;
+
+  const tendanceHausse = valeurs[valeurs.length-1] >= valeurs[0];
+  const couleur = tendanceHausse ? '#3DD68C' : '#FF6B6B';
+
+  const ligneGrille = [0.25, 0.5, 0.75].map(f =>
+    `<line x1="${marge}" y1="${(hauteur-marge*2)*f + marge}" x2="${largeur-marge}" y2="${(hauteur-marge*2)*f + marge}" stroke="#1A2129" stroke-width="1"/>`
+  ).join('');
+
+  svg.innerHTML = `
+    ${ligneGrille}
+    <path d="${zone}" fill="${couleur}" fill-opacity="0.08" stroke="none"/>
+    <path d="${chemin}" fill="none" stroke="${couleur}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  `;
+
+  document.getElementById(idMax).textContent = max.toFixed(2);
+  document.getElementById(idMin).textContent = min.toFixed(2);
+
+  const formatterDate = (iso) => {
+    const d = new Date(iso);
+    return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
+  };
+  document.getElementById(idDateDebut).textContent = formatterDate(dates[0]);
+  document.getElementById(idDateMilieu).textContent = formatterDate(dates[Math.floor(dates.length / 2)]);
+  document.getElementById(idDateFin).textContent = formatterDate(dates[dates.length - 1]);
+}
+
+async function ajouterSuivi(){
+  const symbole = document.getElementById('mc-sub').textContent.split(' · ')[0];
+  if(!symbole) return;
+  try{
+    const res = await fetch('/api/actions', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({symbole})
+    });
+    const data = await res.json();
+    afficherToast(res.ok ? `${symbole} ajouté à la watchlist.` : (data.erreur || "Erreur."), !res.ok);
+    if(res.ok) chargerWatchlist();
+  }catch(e){ afficherToast("Impossible de contacter le serveur.", true); }
+}
+
+async function chargerWatchlist(){
+  try{
+    const res = await fetch('/api/actions');
+    const actions = await res.json();
+    const grid = document.getElementById('watchlist-grid');
+    const empty = document.getElementById('watchlist-empty');
+
+    if(!actions.length){
+      grid.innerHTML = '';
+      empty.style.display = 'block';
+      return;
+    }
+    empty.style.display = 'none';
+
+    grid.innerHTML = actions.map(a => `
+      <div class="watchlist-card" onclick="depuisWatchlist('${a.symbole}')">
+        <span class="wl-remove" onclick="event.stopPropagation(); supprimerSuivi(${a.id})">✕</span>
+        <div class="wl-symbole">${a.symbole}</div>
+        <div class="wl-nom">${a.nom || a.symbole}</div>
+      </div>
+    `).join('');
+  }catch(e){ /* silencieux */ }
+}
+
+function depuisWatchlist(symbole){
+  document.getElementById('symbol-input').value = symbole;
+  rechercherAction();
+  document.getElementById('market-card').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+async function supprimerSuivi(id){
+  try{
+    const res = await fetch(`/api/actions/${id}`, { method:'DELETE' });
+    if(res.ok){ afficherToast("Retiré de la watchlist."); chargerWatchlist(); }
+  }catch(e){ afficherToast("Erreur lors de la suppression.", true); }
+}
+
+async function chargerPortefeuille(){
+  try{
+    const res = await fetch('/api/portefeuille');
+    const data = await res.json();
+
+    document.getElementById('pf-investi').textContent = `${data.total_investi.toFixed(2)} USD`;
+    document.getElementById('pf-actuel').textContent = `${data.total_actuel.toFixed(2)} USD`;
+
+    const gainEl = document.getElementById('pf-gain');
+    const signe = data.gain_perte_total >= 0 ? '+' : '';
+    gainEl.textContent = `${signe}${data.gain_perte_total.toFixed(2)} USD (${signe}${data.gain_perte_pourcentage_total.toFixed(2)}%)`;
+    gainEl.className = 'v mono ' + (data.gain_perte_total >= 0 ? 'gain' : 'loss');
+
+    const tbody = document.getElementById('pf-tbody');
+    if(!data.positions.length){
+      tbody.innerHTML = `<tr><td colspan="7" style="color:var(--text-faint); text-align:center; padding:24px;">Aucune position pour le moment.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = data.positions.map(p => {
+      if(p.erreur){
+        return `<tr><td class="mono">${p.symbole}</td><td colspan="5" style="color:var(--red);">${p.erreur}</td>
+          <td><button class="btn-danger-ghost" onclick="supprimerPosition(${p.id})">Suppr.</button></td></tr>`;
+      }
+      const classeGain = p.gain_perte_montant >= 0 ? 'gain' : 'loss';
+      const signe = p.gain_perte_montant >= 0 ? '+' : '';
+      return `<tr>
+        <td class="mono">${p.symbole}</td>
+        <td class="mono">${p.quantite}</td>
+        <td class="mono">${parseFloat(p.prix_achat).toFixed(2)}</td>
+        <td class="mono">${p.prix_actuel.toFixed(2)}</td>
+        <td class="mono">${p.valeur_actuelle.toFixed(2)}</td>
+        <td class="mono ${classeGain}">${signe}${p.gain_perte_montant.toFixed(2)} (${signe}${p.gain_perte_pourcentage.toFixed(2)}%)</td>
+        <td><button class="btn-danger-ghost" onclick="supprimerPosition(${p.id})">Suppr.</button></td>
+      </tr>`;
+    }).join('');
+  }catch(e){ afficherToast("Impossible de charger le portefeuille.", true); }
+}
+
+async function ajouterPosition(){
+  const symbole = document.getElementById('pf-symbole').value.trim().toUpperCase();
+  const quantite = document.getElementById('pf-quantite').value;
+  const prix_achat = document.getElementById('pf-prix').value;
+  const date_achat = document.getElementById('pf-date').value || new Date().toISOString().slice(0,10);
+
+  if(!symbole || !quantite || !prix_achat){
+    afficherToast("Remplis symbole, quantité et prix d'achat.", true); return;
+  }
+
+  try{
+    const res = await fetch('/api/portefeuille', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({symbole, quantite: parseFloat(quantite), prix_achat: parseFloat(prix_achat), date_achat})
+    });
+    const data = await res.json();
+    if(!res.ok){ afficherToast(data.erreur || "Erreur lors de l'ajout.", true); return; }
+
+    afficherToast("Position ajoutée.");
+    document.getElementById('pf-symbole').value = '';
+    document.getElementById('pf-quantite').value = '';
+    document.getElementById('pf-prix').value = '';
+    document.getElementById('pf-date').value = '';
+    chargerPortefeuille();
+  }catch(e){ afficherToast("Impossible de contacter le serveur.", true); }
+}
+
+async function supprimerPosition(id){
+  try{
+    const res = await fetch(`/api/portefeuille/${id}`, { method:'DELETE' });
+    if(res.ok){ afficherToast("Position supprimée."); chargerPortefeuille(); }
+  }catch(e){ afficherToast("Erreur lors de la suppression.", true); }
+}
+
+document.getElementById('symbol-input').addEventListener('keydown', (e) => {
+  if(e.key === 'Enter') rechercherAction();
+});
+
+// ---------- Marché marocain ----------
+
+async function importerCSVMaroc(){
+  const inputFichier = document.getElementById('maroc-fichier');
+  if(!inputFichier.files.length){ afficherToast("Sélectionne un fichier CSV d'abord.", true); return; }
+
+  const formData = new FormData();
+  formData.append('fichier', inputFichier.files[0]);
+
+  try{
+    const res = await fetch('/api/maroc/importer', { method:'POST', body: formData });
+    const data = await res.json();
+    if(!res.ok){ afficherToast(data.erreur || "Erreur lors de l'import.", true); return; }
+
+    afficherToast(data.message);
+    inputFichier.value = '';
+    chargerTickersMaroc();
+  }catch(e){ afficherToast("Impossible de contacter le serveur.", true); }
+}
+
+async function chargerTickersMaroc(){
+  try{
+    const res = await fetch('/api/maroc/tickers');
+    const tickers = await res.json();
+    const liste = document.getElementById('maroc-tickers-list');
+
+    if(!tickers.length){
+      liste.innerHTML = `<span style="color:var(--text-faint); font-size:12px;">Aucune action importée pour le moment.</span>`;
+      return;
+    }
+
+    liste.innerHTML = tickers.map(t =>
+      `<button class="pill pill-neutre" style="cursor:pointer;" onclick="afficherActionMaroc('${t.ticker}')">${t.ticker} · ${parseFloat(t.cloture).toFixed(2)} MAD</button>`
+    ).join('');
+  }catch(e){ /* silencieux */ }
+}
+
+async function afficherActionMaroc(ticker){
+  try{
+    const res = await fetch(`/api/maroc/${ticker}`);
+    const data = await res.json();
+    if(!res.ok){ afficherToast(data.erreur || "Erreur.", true); return; }
+
+    document.getElementById('maroc-empty').style.display = 'none';
+    const card = document.getElementById('maroc-card');
+    card.classList.add('visible');
+
+    document.getElementById('mzc-name').textContent = data.nom;
+    document.getElementById('mzc-sub').textContent = `${data.ticker} · ${data.nombre_seances} séance(s) importée(s) · dernier cours: ${data.date_dernier_cours}`;
+    document.getElementById('mzc-price').textContent = data.prix_actuel.toFixed(2);
+
+    document.getElementById('mzc-sma').textContent = data.indicateurs.sma_20?.toFixed(2) ?? '—';
+    document.getElementById('mzc-macd').textContent = data.indicateurs.macd?.toFixed(3) ?? '—';
+    document.getElementById('mzc-macd-signal').textContent = data.indicateurs.macd_signal?.toFixed(3) ?? '—';
+
+    dessinerGaugeRSIGenerique('mzc-rsi-gauge', 'mzc-rsi-value', data.indicateurs.rsi_14);
+
+    document.getElementById('mzc-signals').innerHTML = `
+      <span class="pill ${pillClasse('tendance', data.signaux.signal_tendance)}">Tendance : ${data.signaux.signal_tendance}</span>
+      <span class="pill ${pillClasse('rsi', data.signaux.signal_rsi)}">RSI : ${data.signaux.signal_rsi}</span>
+    `;
+    document.getElementById('mzc-warning').textContent = data.signaux.avertissement;
+
+    chargerHistoriqueMaroc(ticker);
+  }catch(e){ afficherToast("Impossible de contacter le serveur.", true); }
+}
+
+async function chargerHistoriqueMaroc(ticker){
+  try{
+    const res = await fetch(`/api/maroc/${ticker}/historique`);
+    const data = await res.json();
+    if(!res.ok || !data.historique.length) return;
+
+    const cloture = data.historique.map(p => p.cloture);
+    const dates = data.historique.map(p => p.date);
+    dessinerGraphiqueSVGGenerique('mzc-price-chart', 'mzc-chart-max', 'mzc-chart-min',
+      'mzc-chart-date-start', 'mzc-chart-date-mid', 'mzc-chart-date-end', cloture, dates);
+  }catch(e){ /* silencieux */ }
+}
+
+// ---------- Alertes Telegram ----------
+
+async function chargerAlertes(){
+  try{
+    const res = await fetch('/api/alertes');
+    const alertes = await res.json();
+    const liste = document.getElementById('alertes-list');
+
+    if(!alertes.length){
+      liste.innerHTML = `<span style="color:var(--text-faint); font-size:12px;">Aucune alerte configurée.</span>`;
+      return;
+    }
+
+    liste.innerHTML = alertes.map(a => {
+      const label = a.type_alerte === 'perte' ? `Perte ≥ ${a.seuil_pourcentage}%` : `Gain ≥ ${a.seuil_pourcentage}%`;
+      const classe = a.type_alerte === 'perte' ? 'pill-baissiere' : 'pill-haussiere';
+      return `<span class="pill ${classe}" style="display:inline-flex; align-items:center; gap:8px;">
+        ${a.symbole} · ${label}
+        <span style="cursor:pointer; opacity:0.7;" onclick="supprimerAlerte(${a.id})">✕</span>
+      </span>`;
+    }).join('');
+  }catch(e){ /* silencieux */ }
+}
+
+async function ajouterAlerte(){
+  const symbole = document.getElementById('al-symbole').value.trim().toUpperCase();
+  const type_alerte = document.getElementById('al-type').value;
+  const seuil = document.getElementById('al-seuil').value;
+
+  if(!symbole || !seuil){
+    afficherToast("Remplis le symbole et le seuil.", true); return;
+  }
+
+  try{
+    const res = await fetch('/api/alertes', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({symbole, type_alerte, seuil_pourcentage: parseFloat(seuil)})
+    });
+    const data = await res.json();
+    if(!res.ok){ afficherToast(data.erreur || "Erreur.", true); return; }
+
+    afficherToast("Alerte créée.");
+    document.getElementById('al-symbole').value = '';
+    document.getElementById('al-seuil').value = '';
+    chargerAlertes();
+  }catch(e){ afficherToast("Impossible de contacter le serveur.", true); }
+}
+
+async function supprimerAlerte(id){
+  try{
+    const res = await fetch(`/api/alertes/${id}`, { method:'DELETE' });
+    if(res.ok){ afficherToast("Alerte supprimée."); chargerAlertes(); }
+  }catch(e){ afficherToast("Erreur lors de la suppression.", true); }
+}
+
+async function verifierAlertes(){
+  afficherToast("Vérification en cours...");
+  try{
+    const res = await fetch('/api/alertes/verifier', { method:'POST' });
+    const data = await res.json();
+    if(!res.ok){ afficherToast(data.erreur || "Erreur.", true); return; }
+    afficherToast(data.message);
+  }catch(e){ afficherToast("Impossible de contacter le serveur.", true); }
+}
+
+chargerTickersMaroc();
+
+dessinerGaugeRSI(null);
+chargerPortefeuille();
+chargerWatchlist();
+chargerAlertes();
+</script>
+
+</body>
+</html>
