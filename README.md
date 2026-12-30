@@ -78,3 +78,7 @@ Les identifiants (mot de passe PostgreSQL, token Telegram) sont stockés exclusi
 
 AIT BOUCHOAR Fatima Ezzahra — EIGSI Casablanca, 4ème année AIBD
 Stage élève-ingénieur — Famasser (CLEDOR), 2026
+
+## Contexte
+
+Application développée pendant mon stage d'ingénieure IA & Data chez Famasser (CLEDOR), à Casablanca, en 2026.
